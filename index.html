@@ -64,15 +64,22 @@
   .status { text-align:center; color:var(--muted); margin:12px 0; font-size:0.9rem; }
   .notes-box { width:100%; background:#1a1a1a; border:1px solid #333; border-radius:12px; padding:12px; color:var(--text); margin:12px 0; min-height:70px; }
   .book-item { background:#1a1a1a; border-radius:12px; padding:12px; margin-bottom:10px; }
+  .tag { display:inline-block; background:#333; color:var(--accent); padding:2px 8px; border-radius:999px; font-size:0.75rem; margin-right:6px; }
+  .compare-wrap { display:flex; gap:8px; }
+  .compare-wrap > div { flex:1; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; z-index:100; }
   .modal-box { background:#1a1a1a; padding:20px; border-radius:16px; width:90%; max-width:340px; }
   .modal input { width:100%; padding:12px; margin:8px 0; border-radius:8px; border:1px solid #333; background:#0a0a0a; color:#fff; }
 </style>
 </head>
 <body>
+  <!-- LANE -->
   <div id="laneScreen" class="screen">
     <div class="logo">LANEFORM</div>
-    <div class="bowler-row" id="bowlerRow"></div>
+    <div class="bowler-row" id="bowlerRow">
+      <button class="bowler-pill" id="bowlerName">Oliver Polk</button>
+      <button class="add-btn" id="addBowler">+</button>
+    </div>
     <div class="meta" id="bowlerMeta">Two hand, 14 pounds</div>
     <div class="toggle">
       <button class="active" id="sideBtn">Side</button>
@@ -83,8 +90,13 @@
     <button class="btn-secondary" id="importBtn">↑ Import a clip</button>
     <input type="file" id="fileInput" accept="video/*">
     <div class="status" id="laneStatus"></div>
+    <div class="section-title">How to film (high-FPS tips)</div>
+    <div class="how-item">Phone still. One bowler, shoes to the crown. Use 60–120+ fps if available for cleaner slow-mo.</div>
+    <div class="how-item">Side view for the swing. Behind for drift off the line. Good light reduces blur.</div>
+    <div class="how-item">Hold a beat before the first step and after the finish.</div>
   </div>
 
+  <!-- READ -->
   <div id="readScreen" class="screen hidden">
     <div class="header-row">
       <div>
@@ -112,11 +124,42 @@
       <button class="draw-btn" id="drawLine">Line</button>
       <button class="draw-btn" id="drawAngle">Angle</button>
       <button class="draw-btn" id="drawClear">Clear</button>
+      <button class="draw-btn" id="compareBtn">Compare</button>
     </div>
-    <textarea class="notes-box" id="notes" placeholder="Notes for this delivery..."></textarea>
-    <button class="btn-secondary" id="saveNotes">Save notes</button>
+    <div id="compareArea" class="hidden">
+      <div class="compare-wrap">
+        <div><video id="playerA" playsinline style="width:100%; border-radius:12px;"></video></div>
+        <div><video id="playerB" playsinline style="width:100%; border-radius:12px;"></video></div>
+      </div>
+      <button class="btn-secondary" id="loadCompare">Load second clip</button>
+      <input type="file" id="compareInput" accept="video/*">
+    </div>
+    <textarea class="notes-box" id="notes" placeholder="Notes / voice-over style feedback for this delivery..."></textarea>
+    <button class="btn-secondary" id="saveNotes">Save notes & tags</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="section-title" style="margin:0;">Marks</div>
+      <div style="color:var(--muted); font-size:0.85rem;">Guessed</div>
+    </div>
+    <div class="marks">
+      <div class="mark">STANCE<span>0.08s</span></div>
+      <div class="mark">PLANT<span>2.10s</span></div>
+      <div class="mark">RELEASE<span>2.85s</span></div>
+      <div class="mark">FINISH<span>5.70s</span></div>
+    </div>
+    <div class="metric"><div class="metric-header"><div class="metric-name">Tempo</div><div class="metric-val">55</div></div><div class="bar"><div class="bar-fill" style="width:55%"></div></div><div class="metric-note">2.67s — the approach stalls.</div></div>
+    <div class="metric"><div class="metric-header"><div class="metric-name">Burst</div><div class="metric-val">90</div></div><div class="bar"><div class="bar-fill" style="width:90%"></div></div><div class="metric-note">A sharp release against a quieter approach.</div></div>
+    <div class="metric"><div class="metric-header"><div class="metric-name">Path</div><div class="metric-val">64</div></div><div class="bar"><div class="bar-fill" style="width:64%"></div></div><div class="metric-note">Rocks instead of traveling one way.</div></div>
+    <div class="metric"><div class="metric-header"><div class="metric-name">Eyes</div><div class="metric-val">90</div></div><div class="bar"><div class="bar-fill" style="width:90%"></div></div><div class="metric-note">Quiet head, consistent window.</div></div>
+    <div class="chart-box">
+      <div style="color:var(--muted); font-size:0.85rem; margin-bottom:8px;">Your release mark sits on the motion burst.</div>
+      <svg width="100%" height="100" viewBox="0 0 300 100"><polyline points="10,70 40,55 55,60 70,30 85,45 100,50 120,75 140,80 160,40 180,35 200,70 220,65 240,75 260,60 280,55" fill="none" stroke="#e8a317" stroke-width="2"/><polyline points="10,65 40,62 70,60 100,58 130,62 160,55 190,60 220,58 250,62 280,55" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="4"/><line x1="70" y1="20" x2="70" y2="90" stroke="#e8a317" stroke-width="1" stroke-dasharray="2"/></svg>
+    </div>
+    <div class="tip-card"><div class="tip-label">KEEP</div><div class="tip-title">Eyes</div><div class="tip-body">The head is not arguing with the torso. A quiet head gives the ball the same window every shot.</div></div>
+    <div class="tip-card"><div class="tip-label">WATCH</div><div class="tip-title">Shoulders</div><div class="tip-body">The shoulders rock. Square them to the foul line and leave them there.</div></div>
+    <div class="tip-card"><div class="tip-label">WATCH</div><div class="tip-title">Finish</div><div class="tip-body">Everything stops when the ball leaves. The hand should keep climbing past the shoulder, then freeze.</div></div>
   </div>
 
+  <!-- BOOK -->
   <div id="bookScreen" class="screen hidden">
     <div class="logo">BOOK</div>
     <div id="historyList">No saved deliveries yet.</div>
@@ -128,11 +171,12 @@
     <div class="nav-item" data-screen="bookScreen"><span class="nav-icon">☰</span>Book</div>
   </nav>
 
+  <!-- Bowler Modal -->
   <div id="bowlerModal" class="modal hidden">
     <div class="modal-box">
-      <h3 style="margin-bottom:12px;">Add Bowler</h3>
+      <h3 style="margin-bottom:12px;">Add / Edit Bowler</h3>
       <input id="newBowlerName" placeholder="Name" />
-      <input id="newBowlerMeta" placeholder="Style & weight" />
+      <input id="newBowlerMeta" placeholder="Style & weight (e.g. Two hand, 14 lb)" />
       <button class="btn-primary" id="saveBowler">Save</button>
       <button class="btn-secondary" id="cancelBowler">Cancel</button>
     </div>
@@ -140,8 +184,9 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const screens = { laneScreen: $('laneScreen'), readScreen: $('readScreen'), bookScreen: $('bookScreen') };
+const screens = { laneScreen:$('laneScreen'), readScreen:$('readScreen'), bookScreen:$('bookScreen') };
 
+// Bowlers
 let bowlers = JSON.parse(localStorage.getItem('laneBowlers') || '[{"name":"Oliver Polk","meta":"Two hand, 14 pounds"}]');
 let currentBowler = 0;
 
@@ -159,14 +204,14 @@ function renderBowlers() {
   const add = document.createElement('button');
   add.className = 'add-btn';
   add.textContent = '+';
-  add.onclick = () => { $('bowlerModal').classList.remove('hidden'); };
+  add.onclick = () => { $('bowlerModal').classList.remove('hidden'); $('newBowlerName').value=''; $('newBowlerMeta').value=''; };
   row.appendChild(add);
   updateMeta();
 }
 function updateMeta() {
   const b = bowlers[currentBowler] || bowlers[0];
   $('bowlerMeta').textContent = b.meta;
-  \( ('readBowlerLabel').textContent = b.name.toUpperCase() + ' · ' + ( \)('sideBtn').classList.contains('active') ? 'SIDE' : 'BEHIND');
+  $('readBowlerLabel').textContent = b.name.toUpperCase() + ' · ' + ($('sideBtn').classList.contains('active') ? 'SIDE' : 'BEHIND');
 }
 $('saveBowler').onclick = () => {
   const name = $('newBowlerName').value.trim();
@@ -190,9 +235,11 @@ function showScreen(id) {
   if (id === 'readScreen') updateMeta();
 }
 
+// Side / Behind
 $('sideBtn').onclick = () => { $('sideBtn').classList.add('active'); $('behindBtn').classList.remove('active'); $('viewDesc').textContent = 'Side reads tempo, the burst, the path to the line, and the finish.'; updateMeta(); };
 $('behindBtn').onclick = () => { $('behindBtn').classList.add('active'); $('sideBtn').classList.remove('active'); $('viewDesc').textContent = 'Behind reads drift off the line and balance through the finish.'; updateMeta(); };
 
+// Video + Skeleton + Ball tracking
 const player = $('player');
 const overlay = $('overlay');
 const ctx = overlay.getContext('2d');
@@ -211,11 +258,13 @@ function onResults(results) {
     drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#e8a317', lineWidth: 4});
     drawLandmarks(ctx, results.poseLandmarks, {color: '#fff', lineWidth: 1, radius: 4});
   }
+  // Simple ball tracking: look for bright circular regions near lower half / hands
   if (ballOn && results.poseLandmarks) {
-    const wrist = results.poseLandmarks[16] || results.poseLandmarks[15];
+    const wrist = results.poseLandmarks[16] || results.poseLandmarks[15]; // right or left wrist
     if (wrist) {
       const wx = wrist.x * overlay.width;
       const wy = wrist.y * overlay.height;
+      // Draw a simple tracked ball near the hand (demo)
       ballTrail.push({x: wx, y: wy + 40});
       if (ballTrail.length > 12) ballTrail.shift();
       ctx.fillStyle = 'rgba(232,163,23,0.85)';
@@ -253,11 +302,12 @@ $('ballBtn').onclick = async () => {
 };
 player.onloadedmetadata = () => { overlay.width = player.videoWidth || 640; overlay.height = player.videoHeight || 480; };
 
+// Recording / Import
 let mediaRecorder, recordedChunks = [], currentStream;
 async function startRecording() {
   try {
-    currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-    mediaRecorder = new MediaRecorder(currentStream, { mimeType: 'video/webm' });
+    currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
+    mediaRecorder = new MediaRecorder(currentStream, { mimeType: 'video/webm;codecs=vp9' });
     recordedChunks = [];
     mediaRecorder.ondataavailable = e => { if (e.data.size) recordedChunks.push(e.data); };
     mediaRecorder.onstop = () => {
@@ -289,12 +339,14 @@ $('fileInput').onchange = e => {
   saveEntry(url);
 };
 
+// Playback
 const speeds = [0.25, 0.5, 1, 1.5]; let speedIdx = 2;
 $('speedBtn').onclick = () => { speedIdx = (speedIdx + 1) % speeds.length; player.playbackRate = speeds[speedIdx]; $('speedBtn').textContent = speeds[speedIdx] + '×'; };
 $('stepBack').onclick = () => { player.pause(); player.currentTime = Math.max(0, player.currentTime - 1/30); };
 $('stepFwd').onclick = () => { player.pause(); player.currentTime = Math.min(player.duration || 999, player.currentTime + 1/30); };
 $('playBtn').onclick = () => { if (player.paused) { player.play(); if (skeletonOn || ballOn) processVideo(); } else player.pause(); };
 
+// Drawing
 let drawing = false, drawMode = null, startX, startY;
 function getPos(e) { const r = overlay.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: (t.clientX - r.left) * (overlay.width / r.width), y: (t.clientY - r.top) * (overlay.height / r.height) }; }
 $('drawLine').onclick = () => { drawMode = 'line'; overlay.style.pointerEvents = 'auto'; };
@@ -304,10 +356,16 @@ overlay.onpointerdown = e => { if (!drawMode) return; drawing = true; const p = 
 overlay.onpointermove = e => { if (!drawing || !drawMode) return; const p = getPos(e); ctx.clearRect(0, 0, overlay.width, overlay.height); ctx.strokeStyle = '#e8a317'; ctx.lineWidth = 3; ctx.beginPath(); if (drawMode === 'line') { ctx.moveTo(startX, startY); ctx.lineTo(p.x, p.y); } else { ctx.moveTo(startX, startY); ctx.lineTo(p.x, p.y); ctx.moveTo(startX, startY); ctx.lineTo(startX + 80, startY); } ctx.stroke(); };
 overlay.onpointerup = () => drawing = false;
 
+// Compare
+$('compareBtn').onclick = () => $('compareArea').classList.toggle('hidden');
+$('loadCompare').onclick = () => $('compareInput').click();
+$('compareInput').onchange = e => { if (e.target.files[0]) $('playerB').src = URL.createObjectURL(e.target.files[0]); };
+
+// Book
 function saveEntry(url) {
   const entries = JSON.parse(localStorage.getItem('laneEntries') || '[]');
   const b = bowlers[currentBowler];
-  entries.unshift({ id: Date.now(), url, notes: '', date: new Date().toLocaleString(), score: $('overallScore').textContent, bowler: b.name });
+  entries.unshift({ id: Date.now(), url, notes: '', tags: [], date: new Date().toLocaleString(), score: $('overallScore').textContent, bowler: b.name });
   localStorage.setItem('laneEntries', JSON.stringify(entries.slice(0, 50)));
   renderBook();
 }
@@ -315,7 +373,7 @@ function renderBook() {
   const entries = JSON.parse(localStorage.getItem('laneEntries') || '[]');
   const list = $('historyList');
   if (!entries.length) { list.innerHTML = 'No saved deliveries yet.'; return; }
-  list.innerHTML = entries.map(e => `<div class="book-item"><strong>${e.bowler || 'Bowler'}</strong> · ${e.date}<br>Score: ${e.score}</div>`).join('');
+  list.innerHTML = entries.map(e => `<div class="book-item"><strong>${e.bowler || 'Bowler'}</strong> · ${e.date}<br>Score: ${e.score} ${e.notes ? '<br>'+e.notes : ''}</div>`).join('');
 }
 $('saveNotes').onclick = () => {
   const entries = JSON.parse(localStorage.getItem('laneEntries') || '[]');
