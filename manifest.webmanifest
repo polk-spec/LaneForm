@@ -7,8 +7,8 @@
   "scope": "/LaneForm/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#06182e",
-  "theme_color": "#06182e",
+  "background_color": "#0a1a33",
+  "theme_color": "#0a1a33",
   "icons": [
     {
       "src": "icon.svg",
