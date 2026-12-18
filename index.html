@@ -89,6 +89,23 @@ input[type=file]{display:none}
 .stat b{display:block;font-size:1.4rem;color:var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 130px}
 select.field{min-height:48px}
+
+.game-ticker{position:sticky;top:0;z-index:6;background:#0d2142;border:1px solid var(--accent);border-radius:14px;padding:10px 12px;margin:0 0 14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tick-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem;margin-bottom:8px}
+.tick-head b{color:var(--accent);letter-spacing:1px}
+.tick-frames{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.tick-frame{flex:0 0 42px;background:#12294d;border:1px solid #1e3c68;border-radius:8px;padding:4px 2px;text-align:center}
+.tick-frame.cur{border-color:var(--accent)}
+.tick-frame .tn{font-size:.62rem;color:var(--muted)}
+.tick-frame .tm{font-size:.82rem;font-weight:700;min-height:1.1em;white-space:nowrap}
+.tick-frame .tc{font-size:.8rem;color:var(--accent);font-weight:700;min-height:1.1em}
+.tick-frame.tenth{flex-basis:64px}
+.keypad{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}
+.keypad button{min-height:48px;border-radius:12px;border:1px solid #1e3c68;background:#1e3c68;color:var(--text);font-size:1.05rem;font-weight:700;cursor:pointer}
+.keypad button:disabled{opacity:.28;cursor:default}
+.keypad button.strike-key{background:var(--accent);color:#000}
+.game-hist{margin-top:12px}
+.game-hist .row{margin-top:8px}
 @media(max-width:380px){.screen{padding:12px 12px calc(124px + env(safe-area-inset-bottom))}.logo{font-size:1.2rem;letter-spacing:3px}.score-big{font-size:2rem}.ctrl-btn{min-width:50px;height:50px}}
 </style>
 </head>
@@ -173,8 +190,24 @@ select.field{min-height:48px}
 <div id="spareScreen" class="screen hidden">
   <div class="logo">SPARES</div>
   <p class="desc">Spares move high-school averages more than rev rate. Tap the pins <strong>left standing</strong> after the first ball, then log the result. Stored only on this device; initials only.</p>
+  <div class="game-ticker" id="gameTicker" aria-live="polite"></div>
   <label class="muted">Bowler initials</label>
   <input class="field" id="spareInitials" maxlength="6" placeholder="e.g. OP">
+  <div class="card">
+    <h3>Game / series</h3>
+    <p class="muted" id="gamePrompt">Tap pins knocked down each ball. Score, bonuses, and the 10th frame are handled for you. Game frames also feed the spare stats below.</p>
+    <div class="keypad" id="pinKeypad"></div>
+    <div class="row">
+      <button class="btn-secondary" id="undoRoll">Undo ball</button>
+      <button class="btn-secondary" id="newGame">＋ New game</button>
+      <button class="btn-secondary" id="newSeries">New series</button>
+    </div>
+    <div class="row">
+      <button class="btn-secondary" id="exportGamesCsv">Export games CSV</button>
+    </div>
+    <div class="game-hist" id="gameHistory"></div>
+  </div>
+  <div class="section-title">Spare practice</div>
   <label class="muted">First-ball pins (0–10)</label>
   <input class="field" id="firstPins" type="number" min="0" max="10" inputmode="numeric" placeholder="e.g. 9">
   <div class="pins" id="pinDeck"></div>
@@ -689,8 +722,163 @@ $('exportCsv').onclick=()=>{
   const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download='laneform-spares.csv';a.click();URL.revokeObjectURL(a.href);};
-function renderSpares(){
-  const list=shots();const spareAtt=list.filter(s=>s.result!=='strike');
+
+/* ---------- Game / series tracker ---------- */
+/*GAME-SCORE-START*/
+function frameRolls(rolls){const frames=[];let i=0;
+  for(let f=0;f<9;f++){if(i>=rolls.length)break;
+    if(rolls[i]===10){frames.push([10]);i+=1;}
+    else{frames.push(rolls.slice(i,i+2));i+=frames[f].length;}}
+  if(i<rolls.length)frames.push(rolls.slice(i));
+  return frames;}
+function nextBall(rolls){let i=0;
+  for(let f=0;f<9;f++){
+    if(i>=rolls.length)return{frame:f+1,ball:1,max:10};
+    if(rolls[i]===10){i+=1;continue;}
+    if(i+1>=rolls.length)return{frame:f+1,ball:2,max:10-rolls[i]};
+    i+=2;}
+  const r=rolls.slice(i);
+  if(r.length===0)return{frame:10,ball:1,max:10};
+  if(r.length===1)return{frame:10,ball:2,max:r[0]===10?10:10-r[0]};
+  if(r.length===2){
+    if(r[0]===10)return{frame:10,ball:3,max:r[1]===10?10:10-r[1]};
+    if(r[0]+r[1]===10)return{frame:10,ball:3,max:10};
+    return null;}
+  return null;}
+function gameComplete(rolls){return nextBall(rolls)===null;}
+function cumulativeScores(rolls){const out=Array(10).fill(null);let i=0,total=0;
+  for(let f=0;f<9;f++){
+    if(i>=rolls.length)return out;
+    let frameScore=null;
+    if(rolls[i]===10){
+      if(i+2<rolls.length)frameScore=10+rolls[i+1]+rolls[i+2];
+      i+=1;
+    }else if(i+1<rolls.length){
+      if(rolls[i]+rolls[i+1]===10){
+        if(i+2<rolls.length)frameScore=10+rolls[i+2];
+      }else frameScore=rolls[i]+rolls[i+1];
+      i+=2;
+    }else return out;
+    if(frameScore===null)return out;
+    total+=frameScore;out[f]=total;}
+  const tenth=rolls.slice(i);
+  if(gameComplete(rolls)){total+=tenth.reduce((a,b)=>a+b,0);out[9]=total;}
+  return out;}
+function gameTotal(rolls){const c=cumulativeScores(rolls);
+  for(let f=9;f>=0;f--)if(c[f]!=null)return c[f];return 0;}
+function pinSym(n){return n===10?'X':(n===0?'–':String(n));}
+function frameMarks(rolls){const frames=frameRolls(rolls);const out=[];
+  for(let f=0;f<10;f++){const r=frames[f]||[];
+    if(f<9){
+      if(r[0]===10)out.push('X');
+      else if(r.length<2)out.push(r.length?pinSym(r[0]):'');
+      else out.push(pinSym(r[0])+' '+(r[0]+r[1]===10?'/':pinSym(r[1])));
+    }else{
+      const syms=r.map((n,j)=>{
+        if(j===1&&r[0]<10&&r[0]+n===10)return '/';
+        if(j===2&&r[0]===10&&r[1]<10&&r[1]+n===10&&n!==10)return '/';
+        return pinSym(n);});
+      out.push(syms.join(' '));}}
+  return out;}
+/*GAME-SCORE-END*/
+function games(){try{return JSON.parse(localStorage.getItem('laneGames')||'[]');}catch(e){return[];}}
+function saveGames(g){localStorage.setItem('laneGames',JSON.stringify(g.slice(-200)));}
+function gameState(){try{return JSON.parse(localStorage.getItem('laneGameState')||'{}');}catch(e){return{};}}
+function saveGameState(st){localStorage.setItem('laneGameState',JSON.stringify(st));}
+function ensureGame(){const g=games();let st=gameState();
+  let cur=g.find(x=>x.id===st.currentId);
+  if(!cur){
+    if(!st.seriesId)st.seriesId='s'+Date.now();
+    cur={id:'g'+Date.now(),ts:new Date().toISOString(),seriesId:st.seriesId,
+      initials:($('spareInitials').value||'').trim().toUpperCase(),rolls:[]};
+    g.push(cur);saveGames(g);st.currentId=cur.id;saveGameState(st);}
+  return{list:g,cur,st};}
+function seriesGames(list,seriesId){return list.filter(x=>x.seriesId===seriesId);}
+function renderGame(){
+  const{list,cur,st}=ensureGame();
+  const series=seriesGames(list,st.seriesId);
+  const gameNo=series.findIndex(x=>x.id===cur.id)+1;
+  const nb=nextBall(cur.rolls);
+  const marks=frameMarks(cur.rolls),cum=cumulativeScores(cur.rolls);
+  const done=series.filter(x=>gameComplete(x.rolls));
+  const sTotal=done.reduce((a,x)=>a+gameTotal(x.rolls),0);
+  const sAvg=done.length?(sTotal/done.length).toFixed(1):'—';
+  const curFrame=nb?nb.frame:10;
+  $('gameTicker').innerHTML=
+    `<div class="tick-head"><b>🎳 GAME ${gameNo}${cur.initials?' · '+esc(cur.initials):''} · ${nb?'FRAME '+nb.frame+' · BALL '+nb.ball:'FINAL'}</b>`+
+    `<span>Total <strong>${gameTotal(cur.rolls)}</strong> · Series <strong>${sTotal}</strong> (avg ${sAvg}, ${done.length} game${done.length===1?'':'s'})</span></div>`+
+    `<div class="tick-frames">`+marks.map((m,f)=>
+      `<div class="tick-frame${f===9?' tenth':''}${f+1===curFrame&&nb?' cur':''}"><div class="tn">${f+1}</div><div class="tm">${m||'·'}</div><div class="tc">${cum[f]!=null?cum[f]:''}</div></div>`).join('')+`</div>`;
+  $('gamePrompt').textContent=nb
+    ?`Frame ${nb.frame}, ball ${nb.ball} — tap pins knocked down (0–${nb.max}).`
+    :`Game complete: ${gameTotal(cur.rolls)}. Tap ＋ New game for the next game in this series.`;
+  const kp=$('pinKeypad');kp.innerHTML='';
+  for(let n=0;n<=10;n++){const b=document.createElement('button');
+    b.textContent=n===10?'X':n;b.disabled=!nb||n>nb.max;
+    if(n===10)b.className='strike-key';
+    b.setAttribute('aria-label',n+' pins');
+    b.onclick=()=>addRoll(n);kp.appendChild(b);}
+  $('undoRoll').disabled=!cur.rolls.length;
+  const hist=[...list].reverse();
+  $('gameHistory').innerHTML='<h3 style="margin:6px 0">Game history</h3>'+(hist.length?hist.map(x=>{
+    const complete=gameComplete(x.rolls);
+    return `<div class="book-item"><strong>${esc(x.initials||'—')}</strong> · ${complete?gameTotal(x.rolls):'in progress ('+gameTotal(x.rolls)+' so far)'}${x.id===cur.id?' · current':''}<br>`+
+      `<span class="muted">${frameMarks(x.rolls).filter(Boolean).join(' | ')||'no balls yet'}<br>${new Date(x.ts).toLocaleString()}</span>`+
+      `<div class="row">${x.id!==cur.id?`<button class="btn-secondary" data-load-game="${x.id}">Resume</button>`:''}`+
+      `<button class="book-del" data-del-game="${x.id}">Delete game</button></div></div>`;}).join('')
+    :'<p class="muted">No games yet.</p>');
+  document.querySelectorAll('[data-load-game]').forEach(b=>b.onclick=()=>{
+    const st2=gameState();const g=games().find(x=>x.id===b.dataset.loadGame);
+    if(g){st2.currentId=g.id;st2.seriesId=g.seriesId;saveGameState(st2);
+      if(g.initials)$('spareInitials').value=g.initials;renderSpares();}});
+  document.querySelectorAll('[data-del-game]').forEach(b=>{let armed=false,timer=null;
+    b.onclick=()=>{if(!armed){armed=true;b.textContent='Tap again to delete';b.classList.add('confirm');
+        timer=setTimeout(()=>{armed=false;b.textContent='Delete game';b.classList.remove('confirm');},3500);return;}
+      clearTimeout(timer);
+      let g=games().filter(x=>x.id!==b.dataset.delGame);saveGames(g);
+      const st2=gameState();
+      if(st2.currentId===b.dataset.delGame){delete st2.currentId;saveGameState(st2);}
+      renderSpares();};});}
+function addRoll(n){const{list,cur}=ensureGame();const nb=nextBall(cur.rolls);
+  if(!nb||n>nb.max)return;
+  const ini=($('spareInitials').value||'').trim().toUpperCase();
+  if(ini)cur.initials=ini;
+  cur.rolls.push(n);saveGames(list);renderSpares();}
+function startGame(newSeries){
+  const{list,cur,st}=ensureGame();
+  if(cur.rolls.length&&!gameComplete(cur.rolls)&&
+     !confirm('Current game is not finished. Start '+(newSeries?'a new series':'a new game')+' anyway? The unfinished game stays in history.'))return;
+  if(newSeries)st.seriesId='s'+Date.now();
+  const g={id:'g'+Date.now(),ts:new Date().toISOString(),seriesId:st.seriesId,
+    initials:($('spareInitials').value||'').trim().toUpperCase(),rolls:[]};
+  list.push(g);saveGames(list);st.currentId=g.id;saveGameState(st);renderSpares();}
+$('undoRoll').onclick=()=>{const{list,cur}=ensureGame();cur.rolls.pop();saveGames(list);renderSpares();};
+$('newGame').onclick=()=>startGame(false);
+$('newSeries').onclick=()=>startGame(true);
+$('exportGamesCsv').onclick=()=>{
+  const rows=[['timestamp','initials','series_id','complete','total','frames','rolls']].concat(
+    games().map(x=>[x.ts,x.initials||'',x.seriesId,gameComplete(x.rolls)?'yes':'no',
+      gameTotal(x.rolls),frameMarks(x.rolls).join(' | '),x.rolls.join(' ')]));
+  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='laneform-games.csv';a.click();URL.revokeObjectURL(a.href);};
+function gameShots(){const out=[];
+  games().forEach(g=>{const frames=frameRolls(g.rolls);
+    frames.forEach((r,f)=>{
+      if(f<9){
+        if(r[0]===10)out.push({ts:g.ts,initials:g.initials||'',firstPins:10,leave:'',result:'strike',fromGame:true});
+        else if(r.length===2)out.push({ts:g.ts,initials:g.initials||'',firstPins:r[0],
+          leave:(10-r[0])+' pin'+(10-r[0]===1?'':'s'),
+          result:r[0]+r[1]===10?'spare':'open',fromGame:true});
+      }else if(r.length>=2){
+        if(r[0]===10)out.push({ts:g.ts,initials:g.initials||'',firstPins:10,leave:'',result:'strike',fromGame:true});
+        else out.push({ts:g.ts,initials:g.initials||'',firstPins:r[0],
+          leave:(10-r[0])+' pin'+(10-r[0]===1?'':'s'),
+          result:r[0]+r[1]===10?'spare':'open',fromGame:true});}});});
+  return out;}
+
+function renderSpares(){renderGame();
+  const manual=shots();const list=manual.concat(gameShots());const spareAtt=list.filter(s=>s.result!=='strike');
   const conv=spareAtt.filter(s=>s.result==='spare').length;
   const single=spareAtt.filter(s=>s.leave&&!s.leave.includes('-'));
   const singleConv=single.filter(s=>s.result==='spare').length;
@@ -698,7 +886,7 @@ function renderSpares(){
   const fp=list.filter(s=>s.firstPins!=null);
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   $('spareStats').innerHTML=
-    `<div class="stat"><b>${list.length}</b>shots logged</div>`+
+    `<div class="stat"><b>${list.length}</b>shots logged (incl. game frames)</div>`+
     `<div class="stat"><b>${pct(conv,spareAtt.length)}</b>spare conversion (${conv}/${spareAtt.length})</div>`+
     `<div class="stat"><b>${pct(singleConv,single.length)}</b>single-pin (${singleConv}/${single.length})</div>`+
     `<div class="stat"><b>${pct(strikes,list.length)}</b>strike rate</div>`+
@@ -707,7 +895,7 @@ function renderSpares(){
   const by={};spareAtt.forEach(s=>{by[s.leave]=by[s.leave]||{a:0,c:0};by[s.leave].a++;if(s.result==='spare')by[s.leave].c++;});
   const keys=Object.keys(by).sort((a,b)=>by[b].a-by[a].a);
   $('leaveStats').innerHTML=keys.length?keys.map(k=>`${k}: ${by[k].c}/${by[k].a} (${pct(by[k].c,by[k].a)})`).join('<br>'):'No spare attempts yet.';
-  $('shotList').innerHTML=list.slice(0,20).map(s=>
+  $('shotList').innerHTML=manual.slice(0,20).map(s=>
     `<div class="book-item">${s.initials||'—'} · ${s.result==='strike'?'Strike':'Leave '+s.leave+' → '+s.result}`+
     `${s.firstPins!=null?' · first ball '+s.firstPins:''}<br><span class="muted">${new Date(s.ts).toLocaleString()}</span></div>`).join('');}
 renderPins();renderSpares();
