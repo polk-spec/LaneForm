@@ -69,6 +69,9 @@ input[type=file]{display:none}
 .status{text-align:center;color:var(--muted);margin:12px 0;font-size:.9rem;line-height:1.4}
 .mic-btn.listening{background:#b91c1c!important;color:#fff!important;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.65}}.voice-note{font-size:13px;line-height:1.45;margin:4px 0 10px}.notes-box{width:100%;background:#12294d;border:1px solid #333;border-radius:12px;padding:12px;color:var(--text);margin:12px 0;min-height:280px;height:280px;resize:vertical;font-size:16px;line-height:1.5}
 .book-item{background:#12294d;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.45;overflow-wrap:anywhere}
+.book-del{margin-top:10px;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid #b91c1c;background:transparent;color:#f87171;font-size:.9rem;cursor:pointer}
+.book-del.confirm{background:#b91c1c;color:#fff;font-weight:700}
+.book-stats{color:var(--muted);text-align:center;margin:0 0 14px;font-size:.9rem}
 .compare-wrap{display:flex;gap:8px;flex-wrap:wrap}
 .compare-wrap>div{flex:1 1 240px;min-width:0}
 .compare-wrap video{width:100%;border-radius:12px}
@@ -193,6 +196,7 @@ select.field{min-height:48px}
 
 <div id="bookScreen" class="screen hidden">
   <div class="logo">BOOK</div>
+  <div id="bookStats" class="book-stats"></div>
   <div id="historyList">No saved deliveries yet.</div>
 </div>
 
@@ -582,12 +586,25 @@ function saveEntry(extra){
   else{currentEntryId=Date.now();
     entries.unshift({id:currentEntryId,date:new Date().toLocaleString(),bowler:b?b.name:'',notes:$('notes').value,...(extra||{})});}
   localStorage.setItem('laneEntries',JSON.stringify(entries.slice(0,100)));renderBook();}
-function renderBook(){const entries=JSON.parse(localStorage.getItem('laneEntries')||'[]');
-  $('historyList').innerHTML=entries.length?entries.map(e=>
-    `<div class="book-item"><strong>${e.bowler||'Bowler'}</strong> · ${e.date}`+
-    (e.rubric!=null?`<br>Rubric: ${e.rubric}/100<br><span class="muted">${e.breakdown||''}</span>`:'<br><span class="muted">Not analyzed</span>')+
-    (e.notes?'<br>'+e.notes.replace(/</g,'&lt;'):'')+'</div>').join('')
-    :'No saved deliveries yet. Analyze a clip and it lands here with its rubric breakdown.';}
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderBook(){let entries=[];try{entries=JSON.parse(localStorage.getItem('laneEntries')||'[]');}catch(e){}
+  const scored=entries.filter(e=>e.rubric!=null);
+  $('bookStats').textContent=entries.length?entries.length+' saved '+(entries.length===1?'delivery':'deliveries')+' · '+scored.length+' analyzed'+(scored.length?' · avg rubric '+Math.round(scored.reduce((a,e)=>a+e.rubric,0)/scored.length)+'/100':''):'';
+  $('historyList').innerHTML=entries.length?entries.map((e,i)=>
+    `<div class="book-item"><strong>${esc(e.bowler||'Bowler')}</strong> · ${esc(e.date||'')}`+
+    (e.rubric!=null?`<br>Rubric: ${e.rubric}/100<br><span class="muted">${esc(e.breakdown||'')}</span>`:'<br><span class="muted">Not analyzed</span>')+
+    (e.notes?'<br>'+esc(e.notes):'')+
+    `<br><button type="button" class="book-del" data-del="${i}" aria-label="Delete this saved delivery">Delete</button></div>`).join('')
+    :'No saved deliveries yet. Analyze a clip and it lands here with its rubric breakdown.';
+  document.querySelectorAll('[data-del]').forEach(btn=>{let armed=false,timer=null;
+    btn.onclick=()=>{if(!armed){armed=true;btn.textContent='Tap again to delete';btn.classList.add('confirm');
+        timer=setTimeout(()=>{armed=false;btn.textContent='Delete';btn.classList.remove('confirm');},3500);return;}
+      clearTimeout(timer);
+      let list=[];try{list=JSON.parse(localStorage.getItem('laneEntries')||'[]');}catch(e){}
+      const gone=list.splice(+btn.dataset.del,1)[0];
+      localStorage.setItem('laneEntries',JSON.stringify(list));
+      if(gone&&gone.id!=null&&gone.id===currentEntryId)currentEntryId=null;
+      renderBook();};});}
 $('saveNotes').onclick=()=>{saveEntry({notes:$('notes').value});$('readStatus').textContent='Notes saved to Book.';};
 
 /* ---------- Spare / session logger ---------- */
