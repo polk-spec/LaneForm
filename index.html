@@ -67,7 +67,7 @@ summary{cursor:pointer;color:var(--accent);min-height:32px}
 .nav-icon{font-size:1.4rem;display:block;margin-bottom:2px}
 input[type=file]{display:none}
 .status{text-align:center;color:var(--muted);margin:12px 0;font-size:.9rem;line-height:1.4}
-.mic-btn.listening{background:#b91c1c!important;color:#fff!important;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.65}}.voice-note{font-size:13px;line-height:1.45;margin:4px 0 10px}.notes-box{width:100%;background:#0d2440;border:1px solid #333;border-radius:12px;padding:12px;color:var(--text);margin:12px 0;min-height:70px;font-size:16px}
+.mic-btn.listening{background:#b91c1c!important;color:#fff!important;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.65}}.voice-note{font-size:13px;line-height:1.45;margin:4px 0 10px}.notes-box{width:100%;background:#0d2440;border:1px solid #333;border-radius:12px;padding:12px;color:var(--text);margin:12px 0;min-height:280px;height:280px;resize:vertical;font-size:16px;line-height:1.5}
 .book-item{background:#0d2440;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.45;overflow-wrap:anywhere}
 .compare-wrap{display:flex;gap:8px;flex-wrap:wrap}
 .compare-wrap>div{flex:1 1 240px;min-width:0}
@@ -165,7 +165,6 @@ select.field{min-height:48px}
   </div>
   <p class="muted voice-note" id="voiceStatus">Voice notes: tap Dictate, speak, tap Stop. The transcript is added to the box above — review/edit it before saving. No audio is recorded or stored by LaneForm.</p>
   <p class="muted voice-note"><strong>Privacy, plainly:</strong> dictation uses your browser's speech service. In Chrome (and most Chromium browsers) your voice is sent to Google's servers to be transcribed — it does <em>not</em> stay on this device, unlike your video. For school/minor use where that matters, type the note instead; typing never leaves the device. Dictation needs internet and microphone permission, works best in Chrome/Edge on Android or desktop; Firefox doesn't support it, and iPhone/iPad Safari support is limited/unreliable.</p>
-  <p class="muted voice-note"><strong style="color:var(--accent)">Private alternative:</strong> tap the notes box, then use the microphone key on your phone keyboard (Gboard or Samsung Keyboard on Android; iOS keyboard dictation on iPhone/iPad). The words write directly into this LaneForm note field. Transcription is handled by your phone's OS/keyboard and is on-device on many modern phones, but Gboard and some keyboard settings may use cloud transcription — check your keyboard's voice-typing settings if school privacy matters.</p>
 </div>
 
 <div id="spareScreen" class="screen hidden">
@@ -627,7 +626,7 @@ function logShot(result){
   const btn=$('micNotes'), box=$('notes'), status=$('voiceStatus');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){btn.disabled=true;btn.textContent='🎙 Dictate (not supported here)';
-    status.textContent='In-app dictation is not supported in this browser (Firefox has no speech recognition; iPhone/iPad Safari is limited). Tap the notes box and use your phone keyboard microphone instead, or type — typing stays on this device.';
+    status.textContent='Voice dictation is not supported in this browser (Firefox has no speech recognition; iPhone/iPad Safari is limited). Type your note instead — typing stays on this device. Chrome or Edge gives the most reliable dictation.';
     return;}
   let rec=null,listening=false,base='';
   function setUI(on){listening=on;btn.classList.toggle('listening',on);
