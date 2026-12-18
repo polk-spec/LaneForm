@@ -67,7 +67,7 @@ summary{cursor:pointer;color:var(--accent);min-height:32px}
 .nav-icon{font-size:1.4rem;display:block;margin-bottom:2px}
 input[type=file]{display:none}
 .status{text-align:center;color:var(--muted);margin:12px 0;font-size:.9rem;line-height:1.4}
-.notes-box{width:100%;background:#0d2440;border:1px solid #333;border-radius:12px;padding:12px;color:var(--text);margin:12px 0;min-height:70px;font-size:16px}
+.mic-btn.listening{background:#b91c1c!important;color:#fff!important;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.65}}.voice-note{font-size:13px;line-height:1.45;margin:4px 0 10px}.notes-box{width:100%;background:#0d2440;border:1px solid #333;border-radius:12px;padding:12px;color:var(--text);margin:12px 0;min-height:70px;font-size:16px}
 .book-item{background:#0d2440;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.45;overflow-wrap:anywhere}
 .compare-wrap{display:flex;gap:8px;flex-wrap:wrap}
 .compare-wrap>div{flex:1 1 240px;min-width:0}
@@ -157,8 +157,14 @@ select.field{min-height:48px}
   <div class="marks" id="marks"></div>
   <div id="rubric"></div>
   <div class="card" id="ballCard"><h3>Ball tracking</h3><p class="muted" id="ballStatus">No ball seeded yet. Pause where the ball is clear → Seed ball → tap the ball → play through. Confidence is shown per point; dotted/low-confidence segments are uncertain, not fact.</p><div id="ballMetrics"></div></div>
-  <textarea class="notes-box" id="notes" placeholder="One focus cue / notes for this delivery…"></textarea>
-  <button class="btn-secondary" id="saveNotes">Save notes</button>
+  <label class="muted" for="notes">Focus cue / notes for this delivery</label>
+  <textarea class="notes-box" id="notes" placeholder="One focus cue / notes for this delivery… Type, or tap Dictate and speak."></textarea>
+  <div class="row">
+    <button class="btn-secondary mic-btn" id="micNotes" type="button" aria-pressed="false">🎙 Dictate notes</button>
+    <button class="btn-secondary" id="saveNotes">Save notes</button>
+  </div>
+  <p class="muted voice-note" id="voiceStatus">Voice notes: tap Dictate, speak, tap Stop. The transcript is added to the box above — review/edit it before saving. No audio is recorded or stored by LaneForm.</p>
+  <p class="muted voice-note"><strong>Privacy, plainly:</strong> dictation uses your browser's speech service. In Chrome (and most Chromium browsers) your voice is sent to Google's servers to be transcribed — it does <em>not</em> stay on this device, unlike your video. For school/minor use where that matters, type the note instead; typing never leaves the device. Dictation needs internet and microphone permission, works best in Chrome/Edge on Android or desktop; Firefox doesn't support it, and iPhone/iPad Safari support is limited/unreliable.</p>
 </div>
 
 <div id="spareScreen" class="screen hidden">
@@ -613,7 +619,48 @@ function logShot(result){
     firstPins:$('firstPins').value===''?null:+$('firstPins').value,
     leave:result==='strike'?'':arr.join('-'),result});
   localStorage.setItem('laneShots',JSON.stringify(list.slice(0,2000)));
-  leave.clear();$('firstPins').value='';renderPins();renderSpares();}
+  leave.clear();$('firstPins').value='';
+// Voice-to-text notes (Web Speech API). No audio is stored by LaneForm;
+// transcription is done by the browser's speech service (see privacy note in UI).
+(function(){
+  const btn=$('micNotes'), box=$('notes'), status=$('voiceStatus');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.disabled=true;btn.textContent='🎙 Dictate (not supported here)';
+    status.textContent='Voice dictation is not supported in this browser (Firefox has no speech recognition; iPhone/iPad Safari is limited). Type your note instead — typing stays on this device. Chrome or Edge gives the most reliable dictation.';
+    return;}
+  let rec=null,listening=false,base='';
+  function setUI(on){listening=on;btn.classList.toggle('listening',on);
+    btn.setAttribute('aria-pressed',on?'true':'false');
+    btn.textContent=on?'⏹ Stop dictation':'🎙 Dictate notes';}
+  btn.onclick=()=>{
+    if(listening){try{rec.stop();}catch(e){} return;}
+    rec=new SR();rec.lang=navigator.language||'en-US';
+    rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+    base=box.value?box.value.replace(/\s+$/,'')+' ':'';
+    let finalText='';
+    rec.onstart=()=>{setUI(true);status.textContent='Listening… speak now. Tap Stop when done. Interim words appear in the box as you talk.';};
+    rec.onresult=e=>{let interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t=e.results[i][0].transcript;
+        if(e.results[i].isFinal)finalText+=t.trim()+' ';else interim+=t;}
+      box.value=base+finalText+interim;box.scrollTop=box.scrollHeight;};
+    rec.onerror=e=>{setUI(false);
+      const m={'not-allowed':'Microphone permission was denied. Allow microphone access for this site in browser settings, or type the note.',
+        'service-not-allowed':'The browser blocked its speech service. Type the note, or try Chrome/Edge.',
+        'no-speech':'No speech was heard. Tap Dictate and speak closer to the microphone.',
+        'audio-capture':'No microphone was found or it is in use by another app.',
+        'network':'Dictation needs an internet connection (the browser speech service is online). Type the note offline instead.',
+        'aborted':'Dictation stopped.'}[e.error]||('Dictation error: '+e.error+'. Type the note instead.');
+      status.textContent=m;};
+    rec.onend=()=>{setUI(false);
+      box.value=(base+finalText).trim()+(finalText?' ':'');
+      if(finalText.trim())status.textContent='Dictation added to the box. Review/edit it, then Save notes. Nothing was recorded or stored.';
+      box.focus();};
+    try{rec.start();}catch(e){setUI(false);status.textContent='Could not start dictation. Type the note instead.';}
+  };
+})();
+
+renderPins();renderSpares();}
 $('logSpare').onclick=()=>logShot('spare');
 $('logOpen').onclick=()=>logShot('open');
 $('logStrike').onclick=()=>logShot('strike');
