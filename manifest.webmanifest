@@ -1,0 +1,17 @@
+{
+  "name": "LaneForm",
+  "short_name": "LaneForm",
+  "description": "Read one bowling delivery from a short video: tempo, burst, path, and finish.",
+  "id": "/LaneForm/",
+  "start_url": "/LaneForm/",
+  "scope": "/LaneForm/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
