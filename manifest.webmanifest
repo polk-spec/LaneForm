@@ -7,19 +7,13 @@
   "scope": "/LaneForm/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#06182e",
+  "theme_color": "#06182e",
   "icons": [
     {
       "src": "icon.svg",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "grok_1795474288960.jpg",
-      "sizes": "784x1168",
-      "type": "image/jpeg",
       "purpose": "any"
     }
   ]
