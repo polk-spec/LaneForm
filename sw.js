@@ -1,6 +1,6 @@
 const SHELL = 'laneform-shell-v1';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'privacy.html',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
+  'icon.svg', 'grok_1795474288960.jpg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
