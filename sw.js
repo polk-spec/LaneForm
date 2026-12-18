@@ -1,4 +1,4 @@
-const SHELL = 'laneform-shell-v9';
+const SHELL = 'laneform-shell-v10';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'privacy.html',
   'icon.svg'];
 self.addEventListener('install', e => {
