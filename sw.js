@@ -1,6 +1,7 @@
-const SHELL = 'laneform-shell-v14';
+const SHELL = 'laneform-shell-v15';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'privacy.html',
-  'icon.svg'];
+  'icon.svg', 'icon-192.png', 'icon-512.png',
+  'maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
